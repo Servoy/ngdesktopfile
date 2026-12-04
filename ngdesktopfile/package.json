@@ -23,7 +23,7 @@
     "@angular-eslint/builder": "^22.2.0",
     "@angular-eslint/schematics": "^22.2.0",
     "@angular/build": "^22.1.6",
-    "@angular/cli": "22.1.6",
+    "@angular/cli": "22.3.0",
     "@angular/compiler-cli": "22.1.4",
     "@eslint/js": "^10.0.1",
     "@types/node": "26.4.0",
