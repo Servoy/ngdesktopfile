@@ -1,9 +1,9 @@
 {
-  "name": "@servoy/ngdesktopfile",
-  "version": "2026.9.2",
-  "dependencies": {
-    "tslib": "*"
+  "exports": {
+    ".": "./src/public-api.ts"
   },
+  "name": "@servoy/ngdesktopfile",
+  "version": "2026.9.2-pre",
   "license": "MIT",
   "repository": {
     "type": "git",

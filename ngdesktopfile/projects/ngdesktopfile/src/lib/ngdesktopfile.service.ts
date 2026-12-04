@@ -589,21 +589,26 @@ export class NGDesktopFileService {
 		this.waitForDefered(() => {
 			if (!this.fs.existsSync(path)) {
 				statsDefer.resolve(null);
-			} else try {
+			} else {
+				// lstat/stat errors arrive in the async callback, a throw there is not caught by a
+				// surrounding try/catch and left the caller waiting forever: resolve null instead
 				this.fs.lstat(path, (err, stats) => {
-					if (err) throw err;
-					if (stats.isSymbolicLink()) {//this method is valid only when calling fs.lstat() (NOT fs.stat())
+					if (err) {
+						console.error(err);
+						statsDefer.resolve(null);
+					} else if (stats.isSymbolicLink()) {//this method is valid only when calling fs.lstat() (NOT fs.stat())
 						statsDefer.resolve(this.getStatsValues(stats));
 					} else {
 						this.fs.stat(path, (error, stats2) => {
-							if (error) throw error;
-							statsDefer.resolve(this.getStatsValues(stats2));
+							if (error) {
+								console.error(error);
+								statsDefer.resolve(null);
+							} else {
+								statsDefer.resolve(this.getStatsValues(stats2));
+							}
 						});
 					}
 				});
-			} catch (err) {
-				statsDefer.resolve(null);
-				console.error(err);
 			}
 		});
 		return statsDefer.promise;
@@ -632,9 +637,8 @@ export class NGDesktopFileService {
 		const existsDefer = new Deferred();
 		this.waitForDefered(() => {
 			try {
-				if (path) {
-					existsDefer.resolve(this.fs.existsSync(path));
-				}
+				// an empty path never resolved before, leaving the caller waiting: it does not exist
+				existsDefer.resolve(path ? this.fs.existsSync(path) : false);
 			} catch (err) {
 				existsDefer.resolve(false);
 			}
@@ -760,6 +764,8 @@ export class NGDesktopFileService {
 			this.defer.resolve(null);
 			this.defer = null;
 		});
+		// the spec declares a boolean result: without this return the caller always got undefined
+		return renameDefer.promise;
 	}
 
 	/**
@@ -869,22 +875,25 @@ export class NGDesktopFileService {
 	getReadOnly(path: string) {
 		const deferRO = new Deferred();
 		this.waitForDefered(() => {
-			try {
-				this.fs.lstat(path, (err, stats) => {
-					if (err) throw err;
-					if (stats.isSymbolicLink()) {//this method is valid only when calling fs.lstat() (NOT fs.stat())
-						deferRO.resolve(this.isReadOnly(stats.mode));
-					} else {
-						this.fs.stat(path, (error, stats2) => {
-							if (error) throw error;
+			// lstat/stat errors arrive in the async callback, a throw there is not caught by a
+			// surrounding try/catch and left the caller waiting forever: resolve false instead
+			this.fs.lstat(path, (err, stats) => {
+				if (err) {
+					console.error(err);
+					deferRO.resolve(false);
+				} else if (stats.isSymbolicLink()) {//this method is valid only when calling fs.lstat() (NOT fs.stat())
+					deferRO.resolve(this.isReadOnly(stats.mode));
+				} else {
+					this.fs.stat(path, (error, stats2) => {
+						if (error) {
+							console.error(error);
+							deferRO.resolve(false);
+						} else {
 							deferRO.resolve(this.isReadOnly(stats2.mode));
-						});
-					}
-				});
-			} catch (err) {
-				deferRO.resolve(false);
-				console.error(err);
-			}
+						}
+					});
+				}
+			});
 		});
 		return deferRO.promise;
 	}

@@ -4,6 +4,9 @@
     "paths": {
       "electron": [
         "typings/electron"
+      ],
+      "chokidar": [
+        "typings/chokidar"
       ]
     },
     "ignoreDeprecations": "6.0",
