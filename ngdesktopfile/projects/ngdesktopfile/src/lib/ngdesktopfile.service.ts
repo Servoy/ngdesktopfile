@@ -262,10 +262,9 @@ export class NGDesktopFileService {
 	writeFileSyncImpl(url: string, key: string, path: string) {
 		const syncDefer = new Deferred<string>();
 		if (path == null) {
-			function chr4() {
-				return (new Date().getTime() * Math.random()).toString(16).slice(-4).toUpperCase();
-			}
-			const uuid = chr4() + chr4() + '-' + chr4() + '-' + chr4() + '-' + chr4() + '-' + chr4() + chr4() + chr4();
+			// the temp file name must not be guessable (another process could pre-create or read it),
+			// so it uses a cryptographically random uuid instead of Math.random()
+			const uuid = this.randomUUID().toUpperCase();
 			path = this.os.tmpdir().replace(/\\/g, "/") + "/" + 'svyTempFiles' + "/" + uuid;
 		}
 		this.writeFileImpl(path, url, key, null, syncDefer);
@@ -1031,17 +1030,22 @@ export class NGDesktopFileService {
 	}
 	
 	generateSocketId() {
-		// 1. Als crypto.randomUUID bestaat: gebruik die
-		if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+		return this.randomUUID();
+	}
+
+	/**
+	 * A random v4 uuid from the Web Crypto api: crypto.randomUUID when it exists, else built
+	 * from crypto.getRandomValues (both are cryptographically strong, Math.random() is not).
+	 */
+	randomUUID(): string {
+		if (typeof crypto.randomUUID === 'function') {
 			return crypto.randomUUID();
 		}
-
-		// 2. Simpele UUID v4 fallback (niet crypto-sterk, maar prima voor socket-ids)
-		return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-			const r = Math.random() * 16 | 0;
-			const v = c === 'x' ? r : (r & 0x3 | 0x8);
-			return v.toString(16);
-		});
+		const bytes = crypto.getRandomValues(new Uint8Array(16));
+		bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+		bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant 10xx
+		const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+		return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
 	}
 
 	/**

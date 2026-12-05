@@ -538,6 +538,20 @@ describe('NGDesktopFileService', () => {
             expect(map.size).toBe(0);
         });
 
+        it('socket ids and temp file names never use Math.random', () => {
+            const random = vi.spyOn(Math, 'random');
+            const original = crypto.randomUUID;
+            (crypto as any).randomUUID = undefined;
+            try {
+                service.generateSocketId();
+                service.writeFileSyncImpl('resources/x', 'k', null as any);
+                expect(random).not.toHaveBeenCalled();
+            } finally {
+                (crypto as any).randomUUID = original;
+                random.mockRestore();
+            }
+        });
+
         it('generateSocketId falls back to a v4 shaped id without crypto.randomUUID', () => {
             expect(service.generateSocketId()).toMatch(/^[0-9a-f-]{36}$/);
             const original = crypto.randomUUID;
